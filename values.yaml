@@ -352,7 +352,7 @@ apisix:
     #
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
     role: "traditional"
-    role_data_plane:
+    role_traditional:
       # enum: etcd, yaml
       config_provider: "etcd"
 
