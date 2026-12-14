@@ -345,13 +345,13 @@ apisix:
     # Optional: traditional, decoupled, standalone
     #
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
-    mode: decoupled
+    mode: traditional
 
     # -- Deployment role
     # Optional: traditional, data_plane, control_plane
     #
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
-    role: "data_plane"
+    role: "traditional"
     role_data_plane:
       # enum: etcd, yaml
       config_provider: "etcd"
