@@ -178,7 +178,7 @@ service:
     enabled: true
     servicePort: 80
     containerPort: 9080
-    nodePort: 31441
+    #nodePort: 31441
     # -- Support multiple http ports, See [Configuration](https://github.com/apache/apisix/blob/0bc65ea9acd726f79f80ae0abd8f50b7eb172e3d/conf/config-default.yaml#L24)
     additionalContainerPorts: []
       # - port: 9081
