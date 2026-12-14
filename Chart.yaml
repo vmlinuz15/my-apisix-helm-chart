@@ -1,7 +1,7 @@
 annotations:
   artifacthub.io/prerelease: "false"
 apiVersion: v2
-appVersion: 3.17.0
+appVersion: 3.21.0
 dependencies:
 - condition: etcd.enabled
   name: etcd
@@ -28,4 +28,4 @@ name: apisix
 sources:
 - https://github.com/apache/apisix-helm-chart
 type: application
-version: 2.15.0
+version: 2.15.1
