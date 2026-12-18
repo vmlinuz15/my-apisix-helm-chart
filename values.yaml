@@ -193,7 +193,7 @@ service:
 
   # -- Apache APISIX service settings for stream. L4 proxy (TCP/UDP)
   stream:
-    enabled: false
+    enabled: true
     tcp: []
     udp: []
   #  - secretName: apisix-tls
