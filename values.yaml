@@ -611,7 +611,7 @@ apisix:
       url: https://github.com/corazawaf/coraza-proxy-wasm/releases/download/0.6.0/coraza-proxy-wasm-0.6.0.zip
       sha256: cca4e3c75cf6b2e615907f936a1b6dcd0955250e0fb7d3b1c2ecef807d84603c
       # -- Apply CRS to HTTP traffic via the bundled Ingress Controller.
-      globalRule: false
+      globalRule: true
       # -- Buffer HTTP request bodies for the global rule. Disable for streaming uploads.
       inspectRequestBody: true
       # -- DetectionOnly logs matches. Use "On" to block after tuning.
