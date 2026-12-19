@@ -1,7 +1,8 @@
 # Coraza and OWASP CRS
 
 This chart registers `coraza-filter` in APISIX 3.21.0. The default
-[Admin UI deployment](admin-ui.md) does not sync rules from Kubernetes.
+[Admin UI deployment](admin-ui.md) uses a small sidecar, not ADC, to sync
+only the default directives of the existing `coraza-filter` global rule.
 When explicitly enabled, the bundled Ingress Controller publishes an
 `ApisixGlobalRule` to the selected IngressClass's
 GatewayProxy. This covers HTTP gateway traffic, including HTTPS terminated
@@ -28,9 +29,7 @@ SecLang 原文读取，不执行 Helm 模板替换。不要在文件中覆盖 `S
 SecRule REQUEST_HEADERS:X-WAF-Test "@streq example" "id:10002,phase:1,t:none,deny,status:403,log,msg:'Local header test'"
 ```
 
-以下步骤仅适用于控制器模式，不适用于当前 UI 管理模式。
-先保留 `mode: DetectionOnly`。在模块安装完成后，将
-`apisix.wasm.coraza.globalRule` 设为 `true`，通过 Helm 或 Fleet 发布。
+保留 `mode: DetectionOnly`，通过 Helm 或 Fleet 发布。
 对一条已确认能成功访问的测试路由发送
 `curl -i -H 'X-WAF-Test: example' "$TEST_URL"`，检查日志中的 `10002`。
 只有确认误报可控并切到 `mode: "On"` 后，示例才会拦截并返回 403。
@@ -41,21 +40,42 @@ SecRule REQUEST_HEADERS:X-WAF-Test "@streq example" "id:10002,phase:1,t:none,den
 `apisix-coraza-rules` ConfigMap，并只读挂载到网关的
 `/usr/local/apisix/conf/coraza/`。内置 CRS 的完整规则库仍在 Wasm 内。
 [Proxy-Wasm 0.6.0](https://github.com/corazawaf/coraza-proxy-wasm/blob/0.6.0/wasmplugin/plugin.go)
-使用自己的文件系统，不能用 `Include` 读取 Pod 上的任意路径。因此 Helm
-用同一份文件生成全局规则的 `directives_map.default`。不要只修改在线
-ConfigMap；每次修改源文件后都要重新发布 Chart，让控制器同步规则。
-`globalRule: false` 时文件仍挂载，但 Chart 不下发全局策略。
-这不会修改独立部署的 Coraza 服务，也不会自动绑定到手动创建的路由插件。
+使用自己的文件系统，不能用 `Include` 读取 Pod 上的任意路径。
+
+## 自动同步（默认）
+
+保持 `ingress-controller.enabled: false`、`apisix.wasm.coraza.globalRule: false`
+和 `apisix.wasm.coraza.sync.enabled: true`。每个网关 Pod 的 `coraza-sync`
+容器以只读方式挂载同一 ConfigMap，每 10 秒检查一次。Kubernetes 投射新版本
+可能额外需要一段时间。不需要重启 Pod；持久变更应修改 Git 中的文件，
+手动编辑集群 ConfigMap 可能被 Fleet 覆盖。
+
+同步器通过回环地址访问 Admin API，仅在启动或文件变更时比较配置，
+不同才 PATCH `/apisix/admin/global_rules/coraza-filter/plugins/coraza-filter/conf/directives_map/default`。
+该数组由文件和 values 管理，UI 对它的编辑在下次同步时会被覆盖。
+其他插件、其他指令组、路由及独立 Coraza 服务不归同步器管理。
+关闭 `sync.enabled` 不会删除已有规则。
+
+前提是 ID 为 `coraza-filter` 的全局规则已存在，插件同名，
+`conf.default_directives` 为 `default` 且 `conf.directives_map.default` 已配置。
+同步器不会 PUT 新规则。404 时应先在 UI 核查规则 ID；不要重复创建插件。
+同步器使用现有 Admin Secret，密钥本身有管理权限，需限制该脚本 ConfigMap
+和规则 ConfigMap 的写权限。它不挂载 Kubernetes Token。
+
+请求失败将重试；缺少标准 CRS Include 或重复设置引擎时不下发。
+这不是完整 SecLang 语法检查，修改规则应先运行本地测试并检查网关日志。
+回滚时还原 Git 中对应的规则文件，等待重新同步。
 
 ```sh
 # 本地预览，不修改集群
-helm template apisix . -n apisix --set ingress-controller.enabled=true --set apisix.wasm.coraza.globalRule=true \
-  -s templates/coraza-rules.yaml -s templates/coraza-global-rule.yaml
+helm template apisix . -n apisix -s templates/coraza-rules.yaml
 # 发布后核对实际挂载
 kubectl -n apisix exec ds/apisix -c apisix -- ls -l /usr/local/apisix/conf/coraza/
 ```
 
-## Rollout
+## Alternative rollout with the Ingress Controller
+
+Only for ADC deployments: disable `apisix.wasm.coraza.sync.enabled` first.
 
 1. Provide HTTPS egress to GitHub release assets or set
    `apisix.wasm.coraza.url` to an internal HTTPS mirror of the identical ZIP.
@@ -81,7 +101,8 @@ may include request data.
 
 ## Validation
 
-Run `bash tests/coraza-smoke.sh` with Docker, Helm, jq and Mike Farah yq v4.
+Run `bash tests/coraza-sync-smoke.sh` to verify a scoped PATCH against isolated
+APISIX and etcd. Run `bash tests/coraza-smoke.sh` with Docker, Helm, jq and Mike Farah yq v4.
 The script exercises a local standalone gateway without contacting Kubernetes.
 It enables the commented examples in a temporary chart copy, checks the
 mounted files against the rendered directives, and tests a benign request,
@@ -90,8 +111,7 @@ After Fleet deployment, check the actual release (example namespace and name):
 
 ```sh
 kubectl -n apisix rollout status daemonset/apisix
-kubectl -n apisix get apisixglobalrule apisix-coraza -o yaml
-kubectl -n apisix logs deploy/apisix-ingress-controller -c manager --tail=30
+kubectl -n apisix logs -l app.kubernetes.io/name=apisix -c coraza-sync --tail=20 --prefix
 kubectl -n apisix logs -l app.kubernetes.io/name=apisix -c apisix --since=10m --prefix | grep -i coraza
 ```
 

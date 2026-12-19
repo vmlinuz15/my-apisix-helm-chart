@@ -613,6 +613,11 @@ apisix:
       sha256: cca4e3c75cf6b2e615907f936a1b6dcd0955250e0fb7d3b1c2ecef807d84603c
       # -- Apply CRS to HTTP traffic via the bundled Ingress Controller.
       globalRule: false
+      # -- Sync mounted files to the existing coraza-filter rule without ADC.
+      sync:
+        enabled: true
+        image: python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+        intervalSeconds: 10
       # -- Buffer request bodies for Coraza, including rules managed via Admin UI.
       inspectRequestBody: true
       # -- DetectionOnly logs matches. Use "On" to block after tuning.

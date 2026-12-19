@@ -1,0 +1,22 @@
+{{- $c := .Values.apisix.wasm.coraza }}
+{{- if and .Values.apisix.wasm.enabled $c.enabled $c.sync.enabled }}
+{{- if or $c.globalRule (index .Values "ingress-controller" "enabled") }}
+{{- fail "Coraza sync requires ingress-controller.enabled=false and coraza.globalRule=false" }}
+{{- end }}
+{{- if or (not .Values.apisix.admin.enabled) (ne .Values.apisix.deployment.role "traditional") (ne .Values.apisix.deployment.role_traditional.config_provider "etcd") }}
+{{- fail "Coraza sync requires traditional etcd mode with the Admin API enabled" }}
+{{- end }}
+{{- if or (not (has $c.mode (list "DetectionOnly" "On"))) (lt (int $c.sync.intervalSeconds) 2) }}
+{{- fail "Use DetectionOnly or quoted On and a Coraza sync interval of at least 2 seconds" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "apisix.fullname" . }}-coraza-sync
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "apisix.labels" . | nindent 4 }}
+data:
+  coraza_sync.py: |
+    {{- required "Missing Coraza sync script" (.Files.Get "files/coraza_sync.py") | nindent 4 }}
+{{- end }}

@@ -152,6 +152,8 @@ Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs
 | apisix.wasm.enabled | bool | `true` | Enable Wasm plugins. |
 | apisix.wasm.coraza.enabled | bool | `true` | Install and register Coraza Proxy-Wasm. |
 | apisix.wasm.coraza.globalRule | bool | `false` | Publish an HTTP global rule using the bundled controller. |
+| apisix.wasm.coraza.sync.enabled | bool | `true` | Sync mounted files into the existing coraza-filter global rule without ADC. |
+| apisix.wasm.coraza.sync.intervalSeconds | int | `10` | Local ConfigMap volume polling interval. |
 | apisix.wasm.coraza.mode | string | `"DetectionOnly"` | Use `"On"` for blocking after tuning. |
 | apisix.wasm.coraza.inspectRequestBody | bool | `true` | Request the APISIX Wasm body callback. |
 | apisix.wasm.coraza.extraDirectives | list | `[]` | SecLang directives before loading CRS. |

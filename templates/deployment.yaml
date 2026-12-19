@@ -15,6 +15,7 @@
 # limitations under the License.
 {{- $coraza := .Values.apisix.wasm.coraza }}
 {{- $installCoraza := and .Values.apisix.wasm.enabled $coraza.enabled }}
+{{- $syncCoraza := and $installCoraza $coraza.sync.enabled }}
 {{- $registry := .Values.apisix.discovery.registry | default dict }}
 {{- $client := ($registry.kubernetes | default dict).client | default dict }}
 {{- $tokenDir := "/var/run/secrets/kubernetes.io/serviceaccount" }}
@@ -45,6 +46,9 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if $syncCoraza }}
+        checksum/coraza-sync: {{ .Files.Get "files/coraza_sync.py" | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{ tpl (toYaml .) $ | nindent 8 }}
         {{- end }}
@@ -252,6 +256,50 @@ spec:
           {{- end }}
           resources:
           {{- toYaml .Values.resources | nindent 12 }}
+        {{- if $syncCoraza }}
+        - name: coraza-sync
+          image: {{ $coraza.sync.image | quote }}
+          command: ["python", "-I", "-B", "-u", "/sync/coraza_sync.py"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 48Mi
+          env:
+            - name: ADMIN_PORT
+              value: {{ .Values.apisix.admin.port | quote }}
+            - name: APISIX_ADMIN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "Coraza sync needs an Admin Secret" .Values.apisix.admin.credentials.secretName }}
+                  key: {{ include "apisix.admin.credentials.secretAdminKey" . }}
+            - name: SYNC_INTERVAL
+              value: {{ $coraza.sync.intervalSeconds | quote }}
+            - name: RULE_MODE
+              value: {{ $coraza.mode | quote }}
+            - name: INSPECT_BODY
+              value: {{ $coraza.inspectRequestBody | quote }}
+            - name: EXTRA_DIRECTIVES
+              value: {{ $coraza.extraDirectives | toJson | quote }}
+          volumeMounts:
+            - name: coraza-rules
+              mountPath: /rules
+              readOnly: true
+            - name: coraza-sync
+              mountPath: /sync
+              readOnly: true
+        {{- end }}
         {{- if .Values.extraContainers }}
         {{- toYaml .Values.extraContainers | nindent 8 }}
         {{- end }}
@@ -321,6 +369,11 @@ spec:
         - name: coraza-rules
           configMap:
             name: {{ include "apisix.fullname" . }}-coraza-rules
+        {{- if $syncCoraza }}
+        - name: coraza-sync
+          configMap:
+            name: {{ include "apisix.fullname" . }}-coraza-sync
+        {{- end }}
         {{- end }}
         {{- if eq .Values.apisix.deployment.mode "standalone" }}
         - configMap:

@@ -2,6 +2,7 @@
 
 使用 traditional + etcd。同一组网关提供业务 HTTP 和内置管理界面。
 停用 Ingress Controller 及其 ADC 后，Kubernetes 服务发现仍独立运行。
+仅 Coraza 全局规则的默认指令数组由[挂载文件自动同步](coraza.md)，不要在 UI 中长期维护该数组。
 UI 通过同源 Admin API 保存配置，不能关掉该 API。持有密钥且来源在白名单
 内的客户端仍可直接调用它。
 

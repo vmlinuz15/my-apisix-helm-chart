@@ -13,7 +13,8 @@ for file in coraza/*.conf; do
 done
 
 render() {
-  helm template apisix . -n apisix --set ingress-controller.enabled=true --set apisix.wasm.coraza.globalRule=true \
+  helm template apisix . -n apisix --set apisix.wasm.coraza.sync.enabled=false \
+    --set ingress-controller.enabled=true --set apisix.wasm.coraza.globalRule=true \
     --show-only "templates/$1.yaml" "${@:2}"
 }
 
