@@ -1,8 +1,8 @@
 # Coraza and OWASP CRS
 
 This chart registers `coraza-filter` in APISIX 3.21.0. The default
-[Admin UI deployment](admin-ui.md) uses a small sidecar, not ADC, to sync
-only the default directives of the existing `coraza-filter` global rule.
+[Admin UI deployment](admin-ui.md) uses a small sidecar, not ADC, to create
+the `coraza-filter` global rule if missing and sync only its default directives.
 When explicitly enabled, the bundled Ingress Controller publishes an
 `ApisixGlobalRule` to the selected IngressClass's
 GatewayProxy. This covers HTTP gateway traffic, including HTTPS terminated
@@ -50,15 +50,23 @@ SecRule REQUEST_HEADERS:X-WAF-Test "@streq example" "id:10002,phase:1,t:none,den
 可能额外需要一段时间。不需要重启 Pod；持久变更应修改 Git 中的文件，
 手动编辑集群 ConfigMap 可能被 Fleet 覆盖。
 
-同步器通过回环地址访问 Admin API，仅在启动或文件变更时比较配置，
-不同才 PATCH `/apisix/admin/global_rules/coraza-filter/plugins/coraza-filter/conf/directives_map/default`。
-该数组由文件和 values 管理，UI 对它的编辑在下次同步时会被覆盖。
-其他插件、其他指令组、路由及独立 Coraza 服务不归同步器管理。
-关闭 `sync.enabled` 不会删除已有规则。
+同步器通过回环地址访问 Admin API，每个周期检查固定 ID `coraza-filter`。
+两次 GET 均明确返回 404 和 `Key not found` 时，才 PUT 创建只含
+`coraza-filter` 插件的全局规则。两个副本随机错峰复查，降低并发创建的概率；
+APISIX 3.21 的 PUT 不是原子条件创建，请勿同时用其他工具创建同名规则。
+其他 HTTP 错误和异常响应只重试，不会当作缺失。
 
-前提是 ID 为 `coraza-filter` 的全局规则已存在，插件同名，
-`conf.default_directives` 为 `default` 且 `conf.directives_map.default` 已配置。
-同步器不会 PUT 新规则。404 时应先在 UI 核查规则 ID；不要重复创建插件。
+已有规则仅在启动、重试或文件变更时比较并更新默认指令，
+不同才 PATCH `/apisix/admin/global_rules/coraza-filter/plugins/coraza-filter/conf/directives_map/default`。
+该数组由文件和 values 管理，UI 对它的编辑在下次同步时可能被覆盖。
+其他插件、其他指令组、路由及独立 Coraza 服务不归同步器管理。
+删除规则后即使文件没有变化也会自动重建。若要永久删除，先关闭
+`apisix.wasm.coraza.sync.enabled` 并等待所有网关更新，再从 UI 删除规则。
+关闭同步本身不会删除已有规则。
+
+若 ID 已被不含该插件的规则占用、默认指令组不是 `default` 或结构异常，
+同步器会记录错误而不会覆盖整条规则。其他 ID 已绑定同一插件时，
+APISIX 会拒绝重复创建，请先在 UI 中核对。
 同步器使用现有 Admin Secret，密钥本身有管理权限，需限制该脚本 ConfigMap
 和规则 ConfigMap 的写权限。它不挂载 Kubernetes Token。
 
@@ -101,7 +109,7 @@ may include request data.
 
 ## Validation
 
-Run `bash tests/coraza-sync-smoke.sh` to verify a scoped PATCH against isolated
+Run `bash tests/coraza-sync-smoke.sh` to verify creation, recovery and scoped PATCH against isolated
 APISIX and etcd. Run `bash tests/coraza-smoke.sh` with Docker, Helm, jq and Mike Farah yq v4.
 The script exercises a local standalone gateway without contacting Kubernetes.
 It enables the commented examples in a temporary chart copy, checks the

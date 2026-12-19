@@ -1,10 +1,11 @@
-"""Sync only the default directive list of an existing APISIX Coraza rule."""
+"""Create the Coraza rule if missing; otherwise patch only its default directives."""
 
 import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
+import random
 import re
 import time
 
@@ -47,23 +48,48 @@ def request(method, path, data=None):
             "Content-Type": "application/json",
         })
         response = conn.getresponse()
-        if response.status != 200:
+        if method == "GET" and path == RULE and response.status == 404:
+            error = json.load(response)
+            if isinstance(error, dict) and error.get("message") == "Key not found":
+                return None
+        if response.status != 200 and not (method == "PUT" and response.status == 201):
             raise RuntimeError(f"{method} HTTP {response.status}")
-        return json.load(response)["value"]["plugins"]["coraza-filter"]["conf"]
+        rule = json.load(response)["value"]
+        if not isinstance(rule, dict):
+            raise RuntimeError("invalid global rule response")
+        return rule
     finally:
         conn.close()
 
 
-def sync(desired):
-    conf = request("GET", RULE)
+def current(rule):
+    if rule["id"] != "coraza-filter" or "coraza-filter" not in rule["plugins"]:
+        raise RuntimeError("unexpected global rule or plugin conflict")
+    conf = rule["plugins"]["coraza-filter"]["conf"]
     if conf["default_directives"] != "default":
-        raise ValueError("unexpected default directive group")
-    if conf["directives_map"]["default"] == desired:
+        raise RuntimeError("unexpected default directive group")
+    return conf["directives_map"]["default"]
+
+
+def sync(desired, changed=True):
+    rule = request("GET", RULE)
+    if rule is None:
+        # APISIX PUT replaces a whole rule. Stagger replicas and recheck immediately
+        # before creating, never falling back to PUT after a failed PATCH.
+        time.sleep(random.uniform(0.1, 1.5))
+        rule = request("GET", RULE)
+    if rule is None:
+        conf = {"default_directives": "default", "directives_map": {"default": desired}}
+        result = request("PUT", RULE, {"plugins": {"coraza-filter": {"conf": conf}}})
+        status = "created"
+    elif current(rule) == desired or not changed:
         return "unchanged"
-    updated = request("PATCH", TARGET, desired)
-    if updated["directives_map"]["default"] != desired:
-        raise ValueError("update not confirmed")
-    return "updated"
+    else:
+        result = request("PATCH", TARGET, desired)
+        status = "updated"
+    if current(result) != desired:
+        raise RuntimeError("write not confirmed")
+    return status
 
 
 def main():
@@ -75,8 +101,9 @@ def main():
         try:
             desired = directives(*settings)
             digest = hashlib.sha256(json.dumps(desired).encode()).hexdigest()
-            if digest != applied:
-                status = sync(desired)
+            # Check for deletion even when no ConfigMap update has arrived.
+            status = sync(desired, changed=digest != applied)
+            if digest != applied or status != "unchanged":
                 print(f"coraza-filter {status} sha256={digest[:16]}")
                 applied = digest
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RuntimeError) as exc:

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import time
+from unittest.mock import patch
 
 sys.path.insert(0, "/sync")
 import coraza_sync as sidecar
@@ -27,18 +28,42 @@ initial = sidecar.directives(root, "DetectionOnly", True, [])
 other = {"header_name": "X-Test-Request-ID"}
 for attempt in range(40):
     try:
-        admin("PUT", {"plugins": {
-            "request-id": other,
-            "coraza-filter": {"conf": {"default_directives": "default",
-                "directives_map": {"default": initial, "keep": ["SecRuleEngine Off"]}}}
-        }})
+        assert sidecar.sync(initial) == "created"
         break
     except OSError:
         time.sleep(0.5)
 else:
     raise RuntimeError("isolated APISIX did not start")
 
+first = admin()
+assert first["value"]["plugins"] == {"coraza-filter": {"conf": {
+    "default_directives": "default", "directives_map": {"default": initial}}}}
+assert sidecar.sync(initial) == "unchanged"
+assert admin()["modifiedIndex"] == first["modifiedIndex"]
+
+# Exercise deletion recovery only inside this disposable, network-isolated test.
+admin("DELETE")
+assert sidecar.sync(initial, changed=False) == "created"
+assert admin()["value"]["plugins"] == first["value"]["plugins"]
+admin("PUT", {"plugins": {"request-id": other}})
+occupied = admin()
+try:
+    sidecar.sync(initial)
+except RuntimeError as exc:
+    assert "conflict" in str(exc)
+else:
+    raise AssertionError("accepted another plugin's rule ID")
+assert admin()["modifiedIndex"] == occupied["modifiedIndex"]
+
+admin("PUT", {"plugins": {
+    "request-id": other,
+    "coraza-filter": {"conf": {"default_directives": "default",
+        "directives_map": {"default": initial, "keep": ["SecRuleEngine Off"]}}}
+}})
 before = admin()
+with patch.object(sidecar, "request", side_effect=[None, before["value"]]) as calls:
+    assert sidecar.sync(initial) == "unchanged"
+    assert [call.args[0] for call in calls.call_args_list] == ["GET", "GET"]
 assert sidecar.sync(initial) == "unchanged"
 assert admin()["modifiedIndex"] == before["modifiedIndex"]
 updated = shutil.copytree(snapshot, root / "..next")
@@ -58,4 +83,4 @@ except ValueError:
     pass
 else:
     raise AssertionError("accepted missing CRS")
-print("PASS: no-op, atomic projection, scoped PATCH, sibling plugins and groups, missing CRS")
+print("PASS: create, deletion recovery, ID conflict, concurrent creation, no-op, scoped PATCH, sibling plugins and groups, missing CRS")
