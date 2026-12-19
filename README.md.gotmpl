@@ -34,6 +34,10 @@ helm delete [RELEASE_NAME] --namespace ingress-apisix
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+## Coraza WAF
+
+See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.
+
 ## Parameters
 
 {{ template "chart.valuesSection" . }}

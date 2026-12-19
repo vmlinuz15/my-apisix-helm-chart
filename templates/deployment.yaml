@@ -13,6 +13,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+{{- $coraza := .Values.apisix.wasm.coraza }}
+{{- $installCoraza := and .Values.apisix.wasm.enabled $coraza.enabled }}
 apiVersion: apps/v1
 kind: {{ ternary "DaemonSet" "Deployment" .Values.useDaemonSet }}
 metadata:
@@ -184,6 +186,11 @@ spec:
                   - -c
                   - "sleep 30"
           volumeMounts:
+          {{- if $installCoraza }}
+            - name: coraza-wasm
+              mountPath: /usr/local/apisix/proxywasm
+              readOnly: true
+          {{- end }}
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
             - mountPath: /apisix-config
               name: apisix-admin
@@ -238,6 +245,38 @@ spec:
       {{- end }}
       hostNetwork: {{ .Values.hostNetwork }}
       initContainers:
+        {{- if $installCoraza }}
+        - name: install-coraza
+          image: {{ $coraza.initImage | quote }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: CORAZA_URL
+              value: {{ required "Coraza archive URL is required" $coraza.url | quote }}
+            - name: CORAZA_SHA256
+              value: {{ required "Coraza archive SHA256 is required" $coraza.sha256 | quote }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              cd /wasm
+              curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+                --connect-timeout 10 --max-time 120 -o coraza.zip "$CORAZA_URL"
+              printf '%s  coraza.zip\n' "$CORAZA_SHA256" | sha256sum -c -
+              unzip -p coraza.zip coraza-proxy-wasm.wasm > module.tmp
+              test -s module.tmp
+              chmod 0444 module.tmp
+              mv -f module.tmp coraza-proxy-wasm.wasm
+              rm coraza.zip
+          volumeMounts:
+            - name: coraza-wasm
+              mountPath: /wasm
+        {{- end }}
         {{- if .Values.etcd.enabled }}
         - name: wait-etcd
           image: {{ .Values.initContainer.image }}:{{ .Values.initContainer.tag }}
@@ -251,6 +290,11 @@ spec:
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
         {{- end }}
       volumes:
+        {{- if $installCoraza }}
+        - name: coraza-wasm
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- end }}
         {{- if eq .Values.apisix.deployment.mode "standalone" }}
         - configMap:
             name: {{ .Values.apisix.deployment.standalone.existingConfigMap | default "apisix.yaml" }}

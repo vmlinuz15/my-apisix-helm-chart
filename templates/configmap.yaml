@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+{{- $wasm := .Values.apisix.wasm }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -242,6 +243,10 @@ data:
       {{- if .Values.apisix.nginx.configurationSnippet.httpSrv }}
       http_server_configuration_snippet: {{- toYaml .Values.apisix.nginx.configurationSnippet.httpSrv | indent 6 }}
       {{- end }}
+      {{- if and (include "apisix.corazaGlobal" .) $wasm.coraza.inspectRequestBody }}
+      {{- /* Coraza 0.6 does not request APISIX's optional body callback itself. */}}
+      http_server_location_configuration_snippet: 'set $wasm_process_req_body 1;'
+      {{- end }}
       {{- if .Values.apisix.nginx.configurationSnippet.httpAdmin }}
       http_admin_configuration_snippet: {{ toYaml .Values.apisix.nginx.configurationSnippet.httpAdmin | indent 6 }}
       {{- end }}
@@ -306,10 +311,24 @@ data:
     {{- end }}
     {{- end }}
 
-    {{- if .Values.apisix.wasm.enabled }}
+    {{- if $wasm.enabled }}
+    {{- $plugins := $wasm.plugins | default list }}
+    {{- if $wasm.coraza.enabled }}
+    {{- if has "coraza-filter" .Values.apisix.plugins }}
+    {{- fail "coraza-filter is registered automatically; remove it from apisix.plugins" }}
+    {{- end }}
+    {{- range $plugins }}
+    {{- if eq .name "coraza-filter" }}
+    {{- fail "coraza-filter is registered automatically; remove it from apisix.wasm.plugins" }}
+    {{- end }}
+    {{- end }}
+    {{- $plugins = append $plugins (dict "name" "coraza-filter" "priority" 7999 "file" "/usr/local/apisix/proxywasm/coraza-proxy-wasm.wasm") }}
+    {{- end }}
+    {{- if $plugins }}
     wasm:
       plugins:
-        {{- toYaml .Values.apisix.wasm.plugins | nindent 8 }}
+        {{- toYaml $plugins | nindent 8 }}
+    {{- end }}
     {{- end }}
 
     deployment:

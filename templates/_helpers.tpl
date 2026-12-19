@@ -157,3 +157,10 @@ Key to use to fetch viewer token from secret
 {{- "viewer" }}
 {{- end }}
 {{- end }}
+
+{{- define "apisix.corazaGlobal" -}}
+{{- $wasm := .Values.apisix.wasm -}}
+{{- if and $wasm.enabled $wasm.coraza.enabled $wasm.coraza.globalRule (index .Values "ingress-controller" "enabled") -}}
+true
+{{- end -}}
+{{- end -}}

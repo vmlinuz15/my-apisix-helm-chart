@@ -34,6 +34,10 @@ helm delete [RELEASE_NAME] --namespace ingress-apisix
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+## Coraza WAF
+
+See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.
+
 ## Parameters
 
 ## Values
@@ -138,7 +142,12 @@ The command removes all the Kubernetes components associated with the chart and 
 | apisix.vault.prefix | string | `""` | Prefix allows you to better enforcement of policies. |
 | apisix.vault.timeout | int | `10` | HTTP timeout for each request. |
 | apisix.vault.token | string | `""` | The generated token from vault instance that can grant access to read data from the vault. |
-| apisix.wasm.enabled | bool | `false` | Enable Wasm Plugins. See [wasm plugin](https://apisix.apache.org/docs/apisix/next/wasm/) |
+| apisix.wasm.enabled | bool | `true` | Enable Wasm plugins. |
+| apisix.wasm.coraza.enabled | bool | `true` | Install and register Coraza Proxy-Wasm. |
+| apisix.wasm.coraza.globalRule | bool | `false` | Publish an HTTP global rule using the bundled controller. |
+| apisix.wasm.coraza.mode | string | `"DetectionOnly"` | Use `"On"` for blocking after tuning. |
+| apisix.wasm.coraza.inspectRequestBody | bool | `true` | Request the APISIX Wasm body callback. |
+| apisix.wasm.coraza.extraDirectives | list | `[]` | SecLang directives before loading CRS. |
 | apisix.wasm.plugins | list | `[]` |  |
 | autoscaling.enabled | bool | `false` |  |
 | autoscaling.maxReplicas | int | `100` |  |

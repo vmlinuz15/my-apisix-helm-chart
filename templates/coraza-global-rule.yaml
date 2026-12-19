@@ -1,0 +1,41 @@
+{{- $wasm := .Values.apisix.wasm -}}
+{{- $controller := index .Values "ingress-controller" -}}
+{{- if include "apisix.corazaGlobal" . }}
+{{- if .Values.apisix.fullCustomConfig.enabled }}
+{{- fail "With fullCustomConfig, disable apisix.wasm.coraza.globalRule and configure Coraza manually" }}
+{{- end }}
+{{- if and $wasm.coraza.inspectRequestBody $wasm.plugins }}
+{{- fail "The body callback flag is shared across Wasm plugins. Disable apisix.wasm.coraza.inspectRequestBody before adding other Wasm plugins" }}
+{{- end }}
+{{- if not (has $wasm.coraza.mode (list "DetectionOnly" "On")) }}
+{{- fail "apisix.wasm.coraza.mode must be DetectionOnly or the string \"On\"" }}
+{{- end }}
+apiVersion: apisix.apache.org/v2
+kind: ApisixGlobalRule
+metadata:
+  name: {{ include "apisix.fullname" . }}-coraza
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "apisix.labels" . | nindent 4 }}
+spec:
+  ingressClassName: {{ $controller.config.kubernetes.ingressClass | quote }}
+  plugins:
+    - name: coraza-filter
+      enable: true
+      config:
+        conf:
+          default_directives: default
+          directives_map:
+            default:
+              - Include @recommended-conf
+              - SecRuleEngine {{ $wasm.coraza.mode }}
+              {{- if not $wasm.coraza.inspectRequestBody }}
+              - SecRequestBodyAccess Off
+              {{- end }}
+              - SecResponseBodyAccess Off
+              - Include @crs-setup-conf
+              {{- range $wasm.coraza.extraDirectives }}
+              - {{ . | quote }}
+              {{- end }}
+              - Include @owasp_crs/*.conf
+{{- end }}

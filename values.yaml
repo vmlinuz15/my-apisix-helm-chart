@@ -601,8 +601,22 @@ apisix:
 
   wasm:
     # -- Enable Wasm Plugins. See [wasm plugin](https://apisix.apache.org/docs/apisix/next/wasm/)
-    enabled: false
+    enabled: true
     plugins: []
+    coraza:
+      # -- Install the official Proxy-Wasm module with its embedded OWASP CRS.
+      enabled: true
+      initImage: curlimages/curl:8.20.0@sha256:b3f1fb2a51d923260350d21b8654bbc607164a987e2f7c84a0ac199a67df812a
+      url: https://github.com/corazawaf/coraza-proxy-wasm/releases/download/0.6.0/coraza-proxy-wasm-0.6.0.zip
+      sha256: cca4e3c75cf6b2e615907f936a1b6dcd0955250e0fb7d3b1c2ecef807d84603c
+      # -- Apply CRS to HTTP traffic via the bundled Ingress Controller.
+      globalRule: false
+      # -- Buffer HTTP request bodies for the global rule. Disable for streaming uploads.
+      inspectRequestBody: true
+      # -- DetectionOnly logs matches. Use "On" to block after tuning.
+      mode: DetectionOnly
+      # -- Additional one-line SecLang directives after CRS setup, before the rules.
+      extraDirectives: []
 
   # -- customPlugins allows you to mount your own HTTP plugins.
   customPlugins:
