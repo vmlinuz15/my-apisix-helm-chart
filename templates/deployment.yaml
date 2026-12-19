@@ -15,6 +15,11 @@
 # limitations under the License.
 {{- $coraza := .Values.apisix.wasm.coraza }}
 {{- $installCoraza := and .Values.apisix.wasm.enabled $coraza.enabled }}
+{{- $registry := .Values.apisix.discovery.registry | default dict }}
+{{- $client := ($registry.kubernetes | default dict).client | default dict }}
+{{- $tokenDir := "/var/run/secrets/kubernetes.io/serviceaccount" }}
+{{- $defaultPath := or (not $client.token_file) (eq $client.token_file (printf "%s/token" $tokenDir)) }}
+{{- $projectToken := and (include "apisix.kubernetesDiscovery" .) (not $client.token) $defaultPath }}
 apiVersion: apps/v1
 kind: {{ ternary "DaemonSet" "Deployment" .Values.useDaemonSet }}
 metadata:
@@ -53,6 +58,9 @@ spec:
         {{- end }}
       {{- end }}
       serviceAccountName: {{ include "apisix.serviceAccountName" . }}
+      {{- if $projectToken }}
+      automountServiceAccountToken: false
+      {{- end }}
       {{- with .Values.podSecurityContext }}
       securityContext: 
         {{- . | toYaml | nindent 8 }}
@@ -186,6 +194,11 @@ spec:
                   - -c
                   - "sleep 30"
           volumeMounts:
+          {{- if $projectToken }}
+            - name: discovery-token
+              mountPath: {{ $tokenDir }}
+              readOnly: true
+          {{- end }}
           {{- if $installCoraza }}
             - name: coraza-wasm
               mountPath: /usr/local/apisix/proxywasm
@@ -290,6 +303,14 @@ spec:
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
         {{- end }}
       volumes:
+        {{- if $projectToken }}
+        - name: discovery-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+        {{- end }}
         {{- if $installCoraza }}
         - name: coraza-wasm
           emptyDir:

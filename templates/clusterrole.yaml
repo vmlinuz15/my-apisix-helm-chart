@@ -14,16 +14,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-{{- if .Values.rbac.create }}
+{{- if and .Values.rbac.create (include "apisix.kubernetesDiscovery" .) }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: {{ include "apisix.fullname" . }}
 rules:
-  - apiGroups: [""]
-    resources: ["endpoints"]
-    verbs: ["get", "list", "watch"]
+  {{- if (.Values.apisix.discovery.registry.kubernetes | default dict).watch_endpoint_slices }}
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
-    verbs: ["get", "list", "watch"]
+  {{- else }}
+  - apiGroups: [""]
+    resources: ["endpoints"]
+  {{- end }}
+    verbs: ["list", "watch"]
 {{- end }}

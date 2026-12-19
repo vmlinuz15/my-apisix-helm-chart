@@ -153,9 +153,9 @@ nameOverride: ""
 fullnameOverride: ""
 
 serviceAccount:
-  create: false
+  create: true
   annotations: {}
-  name: ""
+  name: apisix-gateway
 
 rbac:
   create: true
@@ -500,9 +500,10 @@ apisix:
     # -- Service discovery registry. Refer to [configuration under discovery](https://github.com/apache/apisix/blob/master/conf/config.yaml.example#L307) for example.
     # Also see [example of using external service discovery](https://apisix.apache.org/docs/ingress-controller/1.8.0/tutorials/external-service-discovery/).
     
-    registry: 
-      kubernetes: 
-        service: 
+    registry:
+      kubernetes:
+        watch_endpoint_slices: false
+        service:
           schema: https
           host: ${KUBERNETES_SERVICE_HOST}
           port: ${KUBERNETES_SERVICE_PORT}

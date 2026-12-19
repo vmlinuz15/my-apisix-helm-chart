@@ -76,8 +76,8 @@ See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and 
 | apisix.deployment.standalone | object | `{"config":"routes:\n-\n  uri: /hi\n  upstream:\n    nodes:\n      \"127.0.0.1:1980\": 1\n    type: roundrobin\n","existingConfigMap":""}` | Standalone rules configuration  ref: https://apisix.apache.org/docs/apisix/deployment-modes/#standalone |
 | apisix.deployment.standalone.config | string | `"routes:\n-\n  uri: /hi\n  upstream:\n    nodes:\n      \"127.0.0.1:1980\": 1\n    type: roundrobin\n"` | Rules which are set to the default apisix.yaml configmap. If apisix.delpoyment.standalone.existingConfigMap is empty, these are used. |
 | apisix.deployment.standalone.existingConfigMap | string | `""` | Specifies the name of the ConfigMap that contains the rule configurations. The configuration must be set to the key named `apisix.yaml` in the configmap. |
-| apisix.discovery.enabled | bool | `false` | Enable or disable Apache APISIX integration service discovery |
-| apisix.discovery.registry | object | `{}` | Service discovery registry. Refer to [configuration under discovery](https://github.com/apache/apisix/blob/master/conf/config.yaml.example#L307) for example. Also see [example of using external service discovery](https://apisix.apache.org/docs/ingress-controller/1.8.0/tutorials/external-service-discovery/). |
+| apisix.discovery.enabled | bool | `true` | Enable or disable Apache APISIX integration service discovery |
+| apisix.discovery.registry | object | See values.yaml | Single-cluster Kubernetes discovery. Only the APISIX container mounts the rotating ServiceAccount token at the default path. |
 | apisix.dns.resolvers[0] | string | `"127.0.0.1"` |  |
 | apisix.dns.resolvers[1] | string | `"172.20.0.10"` |  |
 | apisix.dns.resolvers[2] | string | `"114.114.114.114"` |  |
@@ -221,7 +221,7 @@ See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and 
 | podDisruptionBudget.minAvailable | string | `"90%"` | Set the `minAvailable` of podDisruptionBudget. You can specify only one of `maxUnavailable` and `minAvailable` in a single PodDisruptionBudget. See [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget) for more details |
 | podSecurityContext | object | `{}` | Set the securityContext for Apache APISIX pods |
 | priorityClassName | string | `""` | Set [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for Apache APISIX pods |
-| rbac.create | bool | `false` |  |
+| rbac.create | bool | `true` | Grant list/watch on Endpoints or EndpointSlices according to Kubernetes discovery's watch_endpoint_slices setting. |
 | replicaCount | int | `1` | if useDaemonSet is true or autoscaling.enabled is true, replicaCount not become effective |
 | resources | object | `{}` | Set pod resource requests & limits |
 | securityContext | object | `{}` | Set the securityContext for Apache APISIX container |
@@ -234,8 +234,8 @@ See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and 
 | service.tls | object | `{"servicePort":443}` | Apache APISIX service settings for tls |
 | service.type | string | `"NodePort"` | Apache APISIX service type for user access itself |
 | serviceAccount.annotations | object | `{}` |  |
-| serviceAccount.create | bool | `false` |  |
-| serviceAccount.name | string | `""` |  |
+| serviceAccount.create | bool | `true` | Create a dedicated Gateway account with automatic token mounting disabled. |
+| serviceAccount.name | string | `"apisix-gateway"` | Gateway identity, separate from the ingress controller. |
 | timezone | string | `""` | timezone is the timezone where apisix uses. For example: "UTC" or "Asia/Shanghai" This value will be set on apisix container's environment variable TZ. You may need to set the timezone to be consistent with your local time zone, otherwise the apisix's logs may used to retrieve event maybe in wrong timezone. |
 | tolerations | list | `[]` | List of node taints to tolerate |
 | topologySpreadConstraints | list | `[]` | Topology Spread Constraints for pod assignment spread across your cluster among failure-domains ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-topology-spread-constraints/#spread-constraints-for-pods |

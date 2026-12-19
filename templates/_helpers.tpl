@@ -66,6 +66,12 @@ Create the name of the service account to use
 {{- end }}
 {{- end }}
 
+{{- define "apisix.kubernetesDiscovery" -}}
+{{- with .Values.apisix.discovery }}
+{{- if and .enabled (hasKey (.registry | default dict) "kubernetes") }}true{{ end }}
+{{- end }}
+{{- end }}
+
 {{/*
 Renders a value that contains template.
 Usage:
