@@ -33,9 +33,13 @@ spec:
               - SecRequestBodyAccess Off
               {{- end }}
               - SecResponseBodyAccess Off
-              - Include @crs-setup-conf
+              {{- /* Wasm cannot Include host paths. Send each mounted file as one SecLang block. */}}
+              {{- range $path, $_ := .Files.Glob "coraza/*.conf" }}
+              - {{ $.Files.Get $path | quote }}
+              {{- if eq $path "coraza/10-crs-setup.conf" }}
               {{- range $wasm.coraza.extraDirectives }}
               - {{ . | quote }}
               {{- end }}
-              - Include @owasp_crs/*.conf
+              {{- end }}
+              {{- end }}
 {{- end }}

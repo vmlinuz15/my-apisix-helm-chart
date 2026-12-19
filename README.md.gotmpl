@@ -36,7 +36,7 @@ The command removes all the Kubernetes components associated with the chart and 
 
 ## Coraza WAF
 
-See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.
+Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.
 
 ## Parameters
 

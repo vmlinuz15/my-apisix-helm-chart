@@ -203,6 +203,9 @@ spec:
             - name: coraza-wasm
               mountPath: /usr/local/apisix/proxywasm
               readOnly: true
+            - name: coraza-rules
+              mountPath: /usr/local/apisix/conf/coraza
+              readOnly: true
           {{- end }}
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
             - mountPath: /apisix-config
@@ -315,6 +318,9 @@ spec:
         - name: coraza-wasm
           emptyDir:
             sizeLimit: 64Mi
+        - name: coraza-rules
+          configMap:
+            name: {{ include "apisix.fullname" . }}-coraza-rules
         {{- end }}
         {{- if eq .Values.apisix.deployment.mode "standalone" }}
         - configMap:

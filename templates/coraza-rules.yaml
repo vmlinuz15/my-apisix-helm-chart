@@ -1,0 +1,18 @@
+{{- $wasm := .Values.apisix.wasm -}}
+{{- if and $wasm.enabled $wasm.coraza.enabled }}
+{{- $rules := .Files.Glob "coraza/*.conf" }}
+{{- range $path := list "coraza/10-crs-setup.conf" "coraza/30-owasp-crs.conf" }}
+{{- if not ($rules.Get $path | trim) }}
+{{- fail (printf "Missing or empty %s" $path) }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "apisix.fullname" . }}-coraza-rules
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "apisix.labels" . | nindent 4 }}
+data:
+  {{- $rules.AsConfig | nindent 2 }}
+{{- end }}

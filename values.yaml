@@ -616,7 +616,7 @@ apisix:
       inspectRequestBody: true
       # -- DetectionOnly logs matches. Use "On" to block after tuning.
       mode: DetectionOnly
-      # -- Additional one-line SecLang directives after CRS setup, before the rules.
+      # -- Prefer coraza/*.conf for file-based rules. These run just after 10-crs-setup.conf.
       extraDirectives: []
 
   # -- customPlugins allows you to mount your own HTTP plugins.
