@@ -28,6 +28,9 @@ metadata:
     app.kubernetes.io/service: apisix-admin
 spec:
   type: {{ .Values.apisix.admin.type }}
+  {{- if and (eq .Values.apisix.admin.type "NodePort") .Values.apisix.admin.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ .Values.apisix.admin.externalTrafficPolicy }}
+  {{- end }}
   {{- if eq .Values.apisix.admin.type "LoadBalancer" }}
   {{- if .Values.apisix.admin.loadBalancerIP }}
   loadBalancerIP: {{ .Values.apisix.admin.loadBalancerIP }}

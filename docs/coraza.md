@@ -1,7 +1,9 @@
 # Coraza and OWASP CRS
 
-This chart registers `coraza-filter` in APISIX 3.21.0. The bundled Ingress
-Controller publishes an `ApisixGlobalRule` to the selected IngressClass's
+This chart registers `coraza-filter` in APISIX 3.21.0. The default
+[Admin UI deployment](admin-ui.md) does not sync rules from Kubernetes.
+When explicitly enabled, the bundled Ingress Controller publishes an
+`ApisixGlobalRule` to the selected IngressClass's
 GatewayProxy. This covers HTTP gateway traffic, including HTTPS terminated
 at the gateway. TCP/UDP streams, Admin API and Control API are outside its scope.
 Do not also enable the same plugin through a second global rule.
@@ -26,6 +28,7 @@ SecLang 原文读取，不执行 Helm 模板替换。不要在文件中覆盖 `S
 SecRule REQUEST_HEADERS:X-WAF-Test "@streq example" "id:10002,phase:1,t:none,deny,status:403,log,msg:'Local header test'"
 ```
 
+以下步骤仅适用于控制器模式，不适用于当前 UI 管理模式。
 先保留 `mode: DetectionOnly`。在模块安装完成后，将
 `apisix.wasm.coraza.globalRule` 设为 `true`，通过 Helm 或 Fleet 发布。
 对一条已确认能成功访问的测试路由发送
@@ -46,7 +49,7 @@ ConfigMap；每次修改源文件后都要重新发布 Chart，让控制器同�
 
 ```sh
 # 本地预览，不修改集群
-helm template apisix . -n apisix --set apisix.wasm.coraza.globalRule=true \
+helm template apisix . -n apisix --set ingress-controller.enabled=true --set apisix.wasm.coraza.globalRule=true \
   -s templates/coraza-rules.yaml -s templates/coraza-global-rule.yaml
 # 发布后核对实际挂载
 kubectl -n apisix exec ds/apisix -c apisix -- ls -l /usr/local/apisix/conf/coraza/
@@ -96,7 +99,8 @@ kubectl -n apisix logs -l app.kubernetes.io/name=apisix -c apisix --since=10m --
 
 [APISIX Wasm](https://apisix.apache.org/docs/apisix/wasm/) requires the
 `wasm_process_req_body` flag to invoke the request-body callback. The chart
-sets it for the global Coraza rule. This buffers requests, including uploads,
+sets it when Coraza and `inspectRequestBody` are enabled, including for
+UI-managed rules. This buffers requests, including uploads,
 before proxying. For streaming or large uploads, disable `inspectRequestBody`
 or use a separate gateway. The bundled recommended policy limits request
 bodies to 128 KiB. Test your own content types, limits and protocols before

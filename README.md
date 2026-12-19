@@ -34,6 +34,11 @@ helm delete [RELEASE_NAME] --namespace ingress-apisix
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+## Admin UI (myk8s)
+
+Before deploying, [create the Admin Secret and check the NodePort allowlist](docs/admin-ui.md).
+The bundled Ingress Controller and ADC are disabled.
+
 ## Coraza WAF
 
 Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.
@@ -45,14 +50,14 @@ Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Set affinity for Apache APISIX deploy |
-| apisix.admin.allow.ipList | list | `["127.0.0.1/24"]` | The client IP CIDR allowed to access Apache APISIX Admin API service. |
-| apisix.admin.cors | bool | `true` | Admin API support CORS response headers |
+| apisix.admin.allow.ipList | list | `["127.0.0.1/32","192.168.139.3/32"]` | The client IP CIDR allowed to access Apache APISIX Admin API service. |
+| apisix.admin.cors | bool | `false` | Admin API support CORS response headers |
 | apisix.admin.credentials | object | `{"admin":"edd1c9f034335f136f87ad84b625c8f1","secretAdminKey":"","secretName":"","secretViewerKey":"","viewer":"4054f7cf07e344346cd3f287985e76a2"}` | Admin API credentials |
-| apisix.admin.credentials.admin | string | `"edd1c9f034335f136f87ad84b625c8f1"` | Apache APISIX admin API admin role credentials |
+| apisix.admin.credentials.admin | string | `""` | Apache APISIX admin API admin role credentials |
 | apisix.admin.credentials.secretAdminKey | string | `""` | Name of the admin role key in the secret, overrides the default key name "admin" |
-| apisix.admin.credentials.secretName | string | `""` | The APISIX Helm chart supports storing user credentials in a secret. The secret needs to contain two keys, admin and viewer, with their respective values set. |
+| apisix.admin.credentials.secretName | string | `"apisix-admin-credentials"` | Required existing Secret with admin and viewer keys. |
 | apisix.admin.credentials.secretViewerKey | string | `""` | Name of the viewer role key in the secret, overrides the default key name "viewer" |
-| apisix.admin.credentials.viewer | string | `"4054f7cf07e344346cd3f287985e76a2"` | Apache APISIX admin API viewer role credentials |
+| apisix.admin.credentials.viewer | string | `""` | Apache APISIX admin API viewer role credentials |
 | apisix.admin.enable_admin_ui | bool | `true` | Enable Embedded Admin UI |
 | apisix.admin.enabled | bool | `true` | Enable Admin API |
 | apisix.admin.externalIPs | list | `[]` | IPs for which nodes in the cluster will also accept traffic for the servic |
@@ -61,7 +66,9 @@ Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs
 | apisix.admin.ip | string | `"0.0.0.0"` | which ip to listen on for Apache APISIX admin API. Set to `"[::]"` when on IPv6 single stack |
 | apisix.admin.port | int | `9180` | which port to use for Apache APISIX admin API |
 | apisix.admin.servicePort | int | `9180` | Service port to use for Apache APISIX admin API |
-| apisix.admin.type | string | `"ClusterIP"` | admin service type |
+| apisix.admin.type | string | `"NodePort"` | admin service type |
+| apisix.admin.nodePort | int | `31180` | Admin API and embedded UI |
+| apisix.admin.externalTrafficPolicy | string | `"Local"` | Preserve source IP on worker NodePorts. |
 | apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | customPlugins allows you to mount your own HTTP plugins. |
 | apisix.customPlugins.enabled | bool | `false` | Whether to configure some custom plugins |
 | apisix.customPlugins.luaPath | string | `"/opts/custom_plugins/?.lua"` | the lua_path that tells APISIX where it can find plugins, note the last ';' is required. |
@@ -200,7 +207,7 @@ Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs
 | image.repository | string | `"apache/apisix"` | Apache APISIX image repository |
 | image.tag | string | `"3.21.0-ubuntu"` | Apache APISIX image tag Overrides the image tag whose default is the chart appVersion. |
 | ingress | object | `{"annotations":{},"enabled":false,"hosts":[{"host":"apisix.local","paths":[]}],"servicePort":null,"tls":[]}` | Using ingress access Apache APISIX service |
-| ingress-controller | object | `{"enabled":false,"webhook":{"enabled":false}}` | Ingress controller configuration |
+| ingress-controller | object | `{"enabled":false,"gatewayProxy":{"createDefault":false},"webhook":{"enabled":false}}` | Ingress controller configuration |
 | ingress.annotations | object | `{}` | Ingress annotations |
 | ingress.servicePort | number | `nil` | Service port to send traffic. Defaults to `service.http.servicePort`. |
 | initContainer.image | string | `"busybox"` | Init container image |
@@ -227,7 +234,7 @@ Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs
 | securityContext | object | `{}` | Set the securityContext for Apache APISIX container |
 | service.externalIPs | list | `[]` |  |
 | service.externalTrafficPolicy | string | `"Cluster"` |  |
-| service.http | object | `{"additionalContainerPorts":[],"containerPort":9080,"enabled":true,"servicePort":80}` | Apache APISIX service settings for http |
+| service.http | object | `{"additionalContainerPorts":[],"containerPort":9080,"enabled":true,"servicePort":80,"nodePort":31441}` | Apache APISIX service settings for http |
 | service.http.additionalContainerPorts | list | `[]` | Support multiple http ports, See [Configuration](https://github.com/apache/apisix/blob/0bc65ea9acd726f79f80ae0abd8f50b7eb172e3d/conf/config-default.yaml#L24) |
 | service.labelsOverride | object | `{}` | Override default labels assigned to Apache APISIX gateway resources |
 | service.stream | object | `{"enabled":false,"tcp":[],"udp":[]}` | Apache APISIX service settings for stream. L4 proxy (TCP/UDP) |

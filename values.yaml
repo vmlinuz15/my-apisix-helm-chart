@@ -167,7 +167,7 @@ service:
   # If you want to keep the client source IP, you can set this to Local.
 
   # ref: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip
-  externalTrafficPolicy: Local
+  externalTrafficPolicy: Cluster
   # loadBalancerIP: 192.168.31.240
   # type: LoadBalancer
   # annotations:
@@ -178,7 +178,7 @@ service:
     enabled: true
     servicePort: 80
     containerPort: 9080
-    #nodePort: 31441
+    nodePort: 31441
     # -- Support multiple http ports, See [Configuration](https://github.com/apache/apisix/blob/0bc65ea9acd726f79f80ae0abd8f50b7eb172e3d/conf/config-default.yaml#L24)
     additionalContainerPorts: []
       # - port: 9081
@@ -193,7 +193,7 @@ service:
 
   # -- Apache APISIX service settings for stream. L4 proxy (TCP/UDP)
   stream:
-    enabled: true
+    enabled: false
     tcp: []
     udp: []
   #  - secretName: apisix-tls
@@ -346,13 +346,13 @@ apisix:
     # Optional: traditional, decoupled, standalone
     #
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
-    mode: decoupled
+    mode: traditional
 
     # -- Deployment role
     # Optional: traditional, data_plane, control_plane
     #
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
-    role: data_plane
+    role: traditional
     role_traditional:
       config_provider: "etcd"
 
@@ -380,9 +380,10 @@ apisix:
     # -- Enable Embedded Admin UI
     enable_admin_ui: true
     # -- admin service type
-    #type: ClusterIP
     type: NodePort
     nodePort: 31180
+    # Preserve the workstation IP for allow_admin. Use a node running APISIX.
+    externalTrafficPolicy: Local
     #loadBalancerIP: 192.168.139.241
     # loadBalancerSourceRanges:
     #   - "143.231.0.0/16"
@@ -395,17 +396,17 @@ apisix:
     # -- Service port to use for Apache APISIX admin API
     servicePort: 9180
     # -- Admin API support CORS response headers
-    cors: true
+    cors: false
     # -- Admin API credentials
     credentials:
       # -- Apache APISIX admin API admin role credentials
-      admin: edd1c9f034335f136f87ad84b625c8f1
+      admin: ""
       # -- Apache APISIX admin API viewer role credentials
-      viewer: 4054f7cf07e344346cd3f287985e76a2
+      viewer: ""
 
       # -- The APISIX Helm chart supports storing user credentials in a secret.
       # The secret needs to contain two keys, admin and viewer, with their respective values set.
-      secretName: ""
+      secretName: apisix-admin-credentials
       # -- Name of the admin role key in the secret, overrides the default key name "admin"
       secretAdminKey: ""
       # -- Name of the viewer role key in the secret, overrides the default key name "viewer"
@@ -413,9 +414,9 @@ apisix:
 
     allow:
       # -- The client IP CIDR allowed to access Apache APISIX Admin API service.
-      ipList: 
-        - 127.0.0.1/24
-        - 0.0.0.0/0
+      ipList:
+        - 127.0.0.1/32
+        - 192.168.139.3/32
     # -- Using ingress access Apache APISIX admin service
     ingress:
       enabled: false
@@ -611,8 +612,8 @@ apisix:
       url: https://github.com/corazawaf/coraza-proxy-wasm/releases/download/0.6.0/coraza-proxy-wasm-0.6.0.zip
       sha256: cca4e3c75cf6b2e615907f936a1b6dcd0955250e0fb7d3b1c2ecef807d84603c
       # -- Apply CRS to HTTP traffic via the bundled Ingress Controller.
-      globalRule: true
-      # -- Buffer HTTP request bodies for the global rule. Disable for streaming uploads.
+      globalRule: false
+      # -- Buffer request bodies for Coraza, including rules managed via Admin UI.
       inspectRequestBody: true
       # -- DetectionOnly logs matches. Use "On" to block after tuning.
       mode: DetectionOnly
@@ -733,19 +734,9 @@ etcd:
 
 # -- Ingress controller configuration
 ingress-controller:
-  enabled: true
-  config:
-    execADCTimeout: "60s"
+  enabled: false
   gatewayProxy:
-    createDefault: true
-    provider:
-      controlPlane:
-        service:
-          name: apisix-admin
-          port: 9180
-        auth:
-          adminKey:
-            value: "edd1c9f034335f136f87ad84b625c8f1"
+    createDefault: false
   webhook:
     # Specifies whether to enable the validation webhook.
     # Note: This feature relies on the '/apisix/admin/configs/validate' endpoint.

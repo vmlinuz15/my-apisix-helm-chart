@@ -4,9 +4,6 @@
 {{- if .Values.apisix.fullCustomConfig.enabled }}
 {{- fail "With fullCustomConfig, disable apisix.wasm.coraza.globalRule and configure Coraza manually" }}
 {{- end }}
-{{- if and $wasm.coraza.inspectRequestBody $wasm.plugins }}
-{{- fail "The body callback flag is shared across Wasm plugins. Disable apisix.wasm.coraza.inspectRequestBody before adding other Wasm plugins" }}
-{{- end }}
 {{- if not (has $wasm.coraza.mode (list "DetectionOnly" "On")) }}
 {{- fail "apisix.wasm.coraza.mode must be DetectionOnly or the string \"On\"" }}
 {{- end }}

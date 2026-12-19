@@ -34,6 +34,11 @@ helm delete [RELEASE_NAME] --namespace ingress-apisix
 
 The command removes all the Kubernetes components associated with the chart and deletes the release.
 
+## Admin UI (myk8s)
+
+Before deploying, [create the Admin Secret and check the NodePort allowlist](docs/admin-ui.md).
+The bundled Ingress Controller and ADC are disabled.
+
 ## Coraza WAF
 
 Edit [coraza/*.conf](coraza/) for mounted rules. See [Coraza and OWASP CRS](docs/coraza.md) for rollout, smoke tests, tuning and rollback.

@@ -243,7 +243,10 @@ data:
       {{- if .Values.apisix.nginx.configurationSnippet.httpSrv }}
       http_server_configuration_snippet: {{- toYaml .Values.apisix.nginx.configurationSnippet.httpSrv | indent 6 }}
       {{- end }}
-      {{- if and (include "apisix.corazaGlobal" .) $wasm.coraza.inspectRequestBody }}
+      {{- if and $wasm.enabled $wasm.coraza.enabled $wasm.coraza.inspectRequestBody }}
+      {{- if $wasm.plugins }}
+      {{- fail "The body callback flag is shared across Wasm plugins. Disable apisix.wasm.coraza.inspectRequestBody before adding other Wasm plugins" }}
+      {{- end }}
       {{- /* Coraza 0.6 does not request APISIX's optional body callback itself. */}}
       http_server_location_configuration_snippet: 'set $wasm_process_req_body 1;'
       {{- end }}
